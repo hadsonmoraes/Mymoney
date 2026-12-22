@@ -13,8 +13,14 @@ export default defineConfig({
     build: {
         rollupOptions: {
             output: {
-                manualChunks: {
-                    alpine: ['alpinejs'],
+                // Vite 8 (Rolldown) substituiu manualChunks por codeSplitting.groups
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'alpine',
+                            test: /node_modules\/alpinejs/,
+                        },
+                    ],
                 },
             },
         },

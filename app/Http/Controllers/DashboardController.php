@@ -12,51 +12,49 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        $dataInicio = $request->filled('data_inicio') ? $request->data_inicio : Carbon::now()->startOfMonth()->format('Y-m-d');
-        $dataFim = $request->filled('data_fim') ? $request->data_fim : Carbon::now()->endOfMonth()->format('Y-m-d');
+        $dataInicio = $request->filled('data_inicio') ? $request->data_inicio : Carbon::now()->startOfMonth()->toDateString();
+        $dataFim = $request->filled('data_fim') ? $request->data_fim : Carbon::now()->endOfMonth()->toDateString();
 
-        $contas = Conta::where('user_id', $user->id)
-            ->where('maturity', '>=', Carbon::parse($dataInicio)->format('Y-m-d'))
-            ->where('maturity', '<=', Carbon::parse($dataFim)->format('Y-m-d'));
+        // Agregação no banco (uma query) em vez de carregar e somar em PHP
+        $periodo = Conta::where('user_id', $user->id)
+            ->where('maturity', '>=', Carbon::parse($dataInicio)->toDateString())
+            ->where('maturity', '<=', Carbon::parse($dataFim)->toDateString())
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN situation = 'paid' THEN value ELSE 0 END), 0) AS pagas_valor,
+                COALESCE(SUM(CASE WHEN situation = 'paid' THEN 1 ELSE 0 END), 0) AS pagas_quantidade,
+                COALESCE(SUM(CASE WHEN situation = 'pending' THEN value ELSE 0 END), 0) AS pendentes_valor,
+                COALESCE(SUM(CASE WHEN situation = 'pending' THEN 1 ELSE 0 END), 0) AS pendentes_quantidade,
+                COALESCE(SUM(CASE WHEN situation = 'canceled' THEN value ELSE 0 END), 0) AS canceladas_valor,
+                COALESCE(SUM(CASE WHEN situation = 'canceled' THEN 1 ELSE 0 END), 0) AS canceladas_quantidade,
+                COALESCE(SUM(CASE WHEN type = 'entrada' THEN value ELSE 0 END), 0) AS entrada_valor,
+                COALESCE(SUM(CASE WHEN type = 'entrada' THEN 1 ELSE 0 END), 0) AS entrada_quantidade,
+                COALESCE(SUM(CASE WHEN type = 'saida' THEN value ELSE 0 END), 0) AS saida_valor,
+                COALESCE(SUM(CASE WHEN type = 'saida' THEN 1 ELSE 0 END), 0) AS saida_quantidade,
+                COALESCE(SUM(value), 0) AS total_valor,
+                COUNT(*) AS total_quantidade
+            ")
+            ->first();
 
-        $allContas = $contas->get();
-
-        $contasPagasValor = $allContas->where('situation', 'paid')->sum('value');
-        $contasPagasQuantidade = $allContas->where('situation', 'paid')->count();
-
-        $contasPendentes = $allContas->where('situation', 'pending');
-        $contasPendentesValor = $contasPendentes->sum('value');
-        $contasPendentesQuantidade = $contasPendentes->count();
-
-        $contasCanceladasValor = $allContas->where('situation', 'canceled')->sum('value');
-        $contasCanceladasQuantidade = $allContas->where('situation', 'canceled')->count();
-
-        $contasEntrada = $allContas->where('type', 'entrada');
-        $contasEntradaValor = $contasEntrada->sum('value');
-        $contasEntradaQuantidade = $contasEntrada->count();
-
-        $contasSaida = $allContas->where('type', 'saida');
-        $contasSaidaValor = $contasSaida->sum('value');
-        $contasSaidaQuantidade = $contasSaida->count();
-
+        $contasEntradaValor = $periodo->entrada_valor;
+        $contasSaidaValor = $periodo->saida_valor;
         $MyTotal = ($contasEntradaValor - $contasSaidaValor);
-
-        $total = $allContas->sum('value');
-        $totalquantidade = $allContas->count();
 
         // --- Visão de Futuro / Próximos 30 dias ---
         $today = Carbon::today();
         $next30Days = (clone $today)->addDays(30);
 
-        $futurePendingContas = Conta::where('user_id', $user->id)
+        $futureTotals = Conta::where('user_id', $user->id)
             ->where('situation', 'pending')
             ->whereDate('maturity', '>=', $today)
             ->whereDate('maturity', '<=', $next30Days)
-            ->orderBy('maturity')
-            ->get();
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN type = 'entrada' THEN value ELSE 0 END), 0) AS entrada_valor,
+                COALESCE(SUM(CASE WHEN type = 'saida' THEN value ELSE 0 END), 0) AS saida_valor
+            ")
+            ->first();
 
-        $futureEntradasValor = $futurePendingContas->where('type', 'entrada')->sum('value');
-        $futureSaidasValor = $futurePendingContas->where('type', 'saida')->sum('value');
+        $futureEntradasValor = $futureTotals->entrada_valor;
+        $futureSaidasValor = $futureTotals->saida_valor;
         $futureSaldoProjetado = $futureEntradasValor - $futureSaidasValor;
 
         // Vencidos pendentes
@@ -83,20 +81,90 @@ class DashboardController extends Controller
             ->orderBy('maturity')
             ->get();
 
+        // Despesas por categoria no período (saídas não canceladas)
+        $expensesQuery = Conta::where('user_id', $user->id)
+            ->where('type', 'saida')
+            ->where('situation', '!=', 'canceled')
+            ->where('maturity', '>=', $dataInicio)
+            ->where('maturity', '<=', $dataFim);
+
+        $totalExpensesPeriod = (float) (clone $expensesQuery)->toBase()->sum('value');
+
+        $topExpenses = (clone $expensesQuery)
+            ->selectRaw('category_id, SUM(value) as total')
+            ->groupBy('category_id')
+            ->orderByDesc('total')
+            ->limit(6)
+            ->get()
+            ->load('category');
+
+        $expensesByCategory = $topExpenses
+            ->map(fn (Conta $item) => [
+                'name' => $item->category?->name ?? 'Sem categoria',
+                'total' => (float) $item->total,
+            ]);
+
+        $topExpensesSum = $topExpenses->sum('total');
+        if ($topExpenses->count() === 6 && $totalExpensesPeriod - $topExpensesSum > 0.005) {
+            $expensesByCategory->push([
+                'name' => 'Outros',
+                'total' => round($totalExpensesPeriod - $topExpensesSum, 2),
+            ]);
+        }
+
+        // Fluxo de caixa dos últimos 6 meses (incluindo o atual)
+        $flowMonths = collect(range(5, 0))->map(fn (int $i) => Carbon::now()->subMonths($i));
+        $flowStart = $flowMonths->first()->copy()->startOfMonth();
+
+        $flowContas = Conta::where('user_id', $user->id)
+            ->where('situation', '!=', 'canceled')
+            ->where('maturity', '>=', $flowStart->toDateString())
+            ->where('maturity', '<=', Carbon::now()->endOfMonth()->toDateString())
+            ->get(['maturity', 'type', 'value']);
+
+        $monthLabels = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+        $cashFlow = $flowMonths->map(function (Carbon $month) use ($flowContas, $monthLabels) {
+            $monthContas = $flowContas->filter(
+                fn (Conta $conta) => $conta->maturity->year === $month->year
+                    && $conta->maturity->month === $month->month
+            );
+
+            return [
+                'label' => $monthLabels[$month->month - 1],
+                'entradas' => (float) $monthContas->where('type', 'entrada')->sum('value'),
+                'saidas' => (float) $monthContas->where('type', 'saida')->sum('value'),
+            ];
+        });
+
+        // Navegação mês a mês preservando o período selecionado
+        $navPrev = route('dashboard', [
+            'data_inicio' => Carbon::parse($dataInicio)->subMonthNoOverflow()->toDateString(),
+            'data_fim' => Carbon::parse($dataFim)->subMonthNoOverflow()->toDateString(),
+        ]);
+        $navNext = route('dashboard', [
+            'data_inicio' => Carbon::parse($dataInicio)->addMonthNoOverflow()->toDateString(),
+            'data_fim' => Carbon::parse($dataFim)->addMonthNoOverflow()->toDateString(),
+        ]);
+
         return view('dashboard', [
-            'contasPagasValor' => $contasPagasValor,
-            'contasPagasQuantidade' => $contasPagasQuantidade,
-            'contasPendentesValor' => $contasPendentesValor,
-            'contasPendentesQuantidade' => $contasPendentesQuantidade,
-            'contasCanceladasValor' => $contasCanceladasValor,
-            'contasCanceladasQuantidade' => $contasCanceladasQuantidade,
+            'expensesByCategory' => $expensesByCategory,
+            'cashFlow' => $cashFlow,
+            'navPrev' => $navPrev,
+            'navNext' => $navNext,
+            'contasPagasValor' => $periodo->pagas_valor,
+            'contasPagasQuantidade' => $periodo->pagas_quantidade,
+            'contasPendentesValor' => $periodo->pendentes_valor,
+            'contasPendentesQuantidade' => $periodo->pendentes_quantidade,
+            'contasCanceladasValor' => $periodo->canceladas_valor,
+            'contasCanceladasQuantidade' => $periodo->canceladas_quantidade,
             'contasEntradaValor' => $contasEntradaValor,
-            'contasEntradaQuantidade' => $contasEntradaQuantidade,
+            'contasEntradaQuantidade' => $periodo->entrada_quantidade,
             'contasSaidaValor' => $contasSaidaValor,
-            'contasSaidaQuantidade' => $contasSaidaQuantidade,
+            'contasSaidaQuantidade' => $periodo->saida_quantidade,
             'MyTotal' => $MyTotal,
-            'total' => $total,
-            'totalquantidade' => $totalquantidade,
+            'total' => $periodo->total_valor,
+            'totalquantidade' => $periodo->total_quantidade,
             'data_inicio' => $dataInicio,
             'data_fim' => $dataFim,
             // Futuro & Compromissos

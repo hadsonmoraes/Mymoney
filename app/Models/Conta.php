@@ -3,9 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
-
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Conta extends Model
 {
@@ -31,6 +30,7 @@ class Conta extends Model
     ];
 
     protected $casts = [
+        'value' => 'decimal:2',
         'fixed' => 'boolean',
         'maturity' => 'date',
         'repeat_index' => 'integer',
@@ -69,12 +69,12 @@ class Conta extends Model
 
     public function getIsRepeatedAttribute(): bool
     {
-        return !empty($this->repeat_group_id);
+        return ! empty($this->repeat_group_id);
     }
 
     public function getIsRecurringAttribute(): bool
     {
-        return !is_null($this->recurrence_id) || (bool) $this->fixed;
+        return ! is_null($this->recurrence_id) || (bool) $this->fixed;
     }
 
     public function getRepeatLabelAttribute(): ?string

@@ -29,6 +29,7 @@ class Recurrence extends Model
     ];
 
     protected $casts = [
+        'value' => 'decimal:2',
         'start_date' => 'date',
         'end_date' => 'date',
         'next_run_date' => 'date',
@@ -62,6 +63,7 @@ class Recurrence extends Model
     public function scopeDue($query, $date = null)
     {
         $targetDate = $date ?? now()->toDateString();
+
         return $query->active()->where('next_run_date', '<=', $targetDate);
     }
 

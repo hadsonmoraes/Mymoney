@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecurrenceController;
 use Illuminate\Support\Facades\Auth;
 
 /*
@@ -35,11 +36,20 @@ Route::middleware('auth')->group(function () {
     Route::delete('/contas/delete/{id}', [HomeController::class, 'destroy'])->name('contas.destroy');
     Route::post('/contas/{id}/cancelar-recorrencia', [HomeController::class, 'cancelFixed'])->name('contas.cancelar-recorrencia');
     Route::post('/contas/{id}/repetir', [HomeController::class, 'repeat'])->name('contas.repeat');
-    Route::get('/contas/situacao/alterar/{id}', [HomeController::class, 'changeSituation'])->name('situacao.alterar');
+    Route::post('/contas/{id}/situacao', [HomeController::class, 'updateSituation'])->name('contas.situacao');
     Route::post('/user/sidebar-toggle', [profileController::class, 'toggleSidebar'])->name('usuario.sidebar.toggle');
     Route::post('/user/dark-mode', [profileController::class, 'darkMode'])->name('usuario.darkmode');
 
     Route::get('/dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
+
+    // Gestão de recorrências
+    Route::post('/recorrencias/gerar-agora', [RecurrenceController::class, 'generateNow'])->name('recorrencias.generate');
+    Route::get('/recorrencias', [RecurrenceController::class, 'index'])->name('recorrencias.index');
+    Route::get('/recorrencias/{id}/editar', [RecurrenceController::class, 'edit'])->name('recorrencias.edit');
+    Route::put('/recorrencias/{id}', [RecurrenceController::class, 'update'])->name('recorrencias.update');
+    Route::post('/recorrencias/{id}/pausar', [RecurrenceController::class, 'pause'])->name('recorrencias.pause');
+    Route::post('/recorrencias/{id}/retomar', [RecurrenceController::class, 'resume'])->name('recorrencias.resume');
+    Route::post('/recorrencias/{id}/cancelar', [RecurrenceController::class, 'cancel'])->name('recorrencias.cancel');
 
     Route::get('/category', [CategoryController::class, 'index'])->name('category.index');
     Route::get('/category/create', [CategoryController::class, 'create'])->name('category.create');

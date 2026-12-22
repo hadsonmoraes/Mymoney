@@ -15,6 +15,7 @@ class MenuHelper
                 'items' => [
                     ['name' => 'Home', 'path' => '/home', 'icon' => 'home'],
                     ['name' => 'Dashboard', 'path' => '/dashboard', 'icon' => 'chart'],
+                    ['name' => 'Recorrências', 'path' => '/recorrencias', 'icon' => 'repeat'],
                     // ['name' => 'Criar conta', 'path' => '/cadastro/create', 'icon' => 'plus'],
                 ],
             ],
@@ -36,6 +37,7 @@ class MenuHelper
             'plus' => '<path d="M12 5v14"/><path d="M5 12h14"/>',
             'category' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
             'bell' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+            'repeat' => '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
             default => throw new \InvalidArgumentException("Unknown menu icon [{$icon}]."),
         };
 

@@ -191,6 +191,22 @@
                     </div>
                 </div>
 
+                <div
+                    class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-2 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <a href="{{ $navPrev }}" class="action-button action-button-outline-secondary action-button-sm"
+                        title="Período anterior">
+                        <x-svg.chevron-left class="size-4 me-1" /> Anterior
+                    </a>
+                    <span class="truncate text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        {{ \Carbon\Carbon::parse($data_inicio)->format('d/m/Y') }} —
+                        {{ \Carbon\Carbon::parse($data_fim)->format('d/m/Y') }}
+                    </span>
+                    <a href="{{ $navNext }}" class="action-button action-button-outline-secondary action-button-sm"
+                        title="Próximo período">
+                        Próximo <x-svg.chevron-right class="size-4 ms-1" />
+                    </a>
+                </div>
+
                 <div class="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div class="min-w-0">
                         <div class="dash-stat-card">
@@ -279,14 +295,25 @@
 
                                             </td>
                                             <td class="align-middle">
-                                                <a href="{{ route('situacao.alterar', ['id' => $conta->id]) }}">
-                                                    <span @class([
-                                                        'status-pill',
+                                                @php
+                                                    $proximaSituacao = $conta->situation === 'paid' ? 'pending' : 'paid';
+                                                    $dicaSituacao = match ($conta->situation) {
+                                                        'paid' => 'Clique para desfazer o pagamento',
+                                                        'canceled' => 'Clique para reativar o lançamento',
+                                                        default => 'Clique para marcar como paga',
+                                                    };
+                                                @endphp
+                                                <form action="{{ route('contas.situacao', ['id' => $conta->id]) }}" method="post"
+                                                    class="inline">
+                                                    @csrf
+                                                    <input type="hidden" name="situation" value="{{ $proximaSituacao }}">
+                                                    <button type="submit" title="{{ $dicaSituacao }}" @class([
+                                                        'status-pill cursor-pointer',
                                                         'bg-success-600 text-white dark:bg-success-500/15 dark:text-success-300' => $conta->status === 'success',
                                                         'bg-yellow-400 text-black dark:bg-warning-500/15 dark:text-warning-300' => $conta->status === 'warning',
                                                         'bg-error-600 text-white dark:bg-error-500/15 dark:text-error-300' => $conta->status === 'danger',
-                                                    ])>{{ $conta->situation_name }}</span>
-                                                </a>
+                                                    ])>{{ $conta->situation_name }}</button>
+                                                </form>
                                             </td>
                                             <td class="align-middle">{{ $conta->category->name }}</td>
                                             <td class="align-middle"
@@ -318,6 +345,13 @@
                                                         title="Repetir lançamento">
                                                         <x-svg.copy class="size-4" />
                                                     </button>
+                                                    @if ($conta->situation !== 'canceled')
+                                                        <button type="button" class="action-button action-button-outline-warning me-1"
+                                                            onclick="confirmarCancelamentoConta({{ $conta->id }}, '{{ addslashes($conta->name) }}', '{{ route('contas.situacao', ['id' => $conta->id]) }}')"
+                                                            title="Cancelar lançamento">
+                                                            <x-svg.octagon-alert class="size-4" />
+                                                        </button>
+                                                    @endif
                                                     @if ($conta->is_recurring)
                                                         <button type="button" class="action-button action-button-outline-warning me-1"
                                                             onclick="confirmarCancelamentoRecorrencia({{ $conta->id }}, '{{ addslashes($conta->name) }}')"

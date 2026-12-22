@@ -2,18 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Conta;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use App\Http\Requests\ContaRequest;
 use App\Http\Requests\RepeatContaRequest;
 use App\Models\Category;
-use App\Models\Recurrence;
+use App\Models\Conta;
 use App\Services\ContaRepeatService;
-use App\Services\RecurrenceService;
 use App\Services\ExcelImportService;
+use App\Services\RecurrenceService;
+use App\Support\Money;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Contracts\Support\Renderable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -32,54 +34,85 @@ class HomeController extends Controller
     /**
      * Show the application dashboard.
      *
-     * @return \Illuminate\Contracts\Support\Renderable
+     * @return Renderable
      */
     public function index(Request $request)
     {
-
-        $user = auth()->user();
-
-        $dataInicio = $request->filled('data_inicio') ? $request->data_inicio : Carbon::now()->startOfMonth()->format('Y-m-d');
-        $dataFim = $request->filled('data_fim') ? $request->data_fim : Carbon::now()->endOfMonth()->format('Y-m-d');
+        $dataInicio = $request->filled('data_inicio') ? $request->data_inicio : Carbon::now()->startOfMonth()->toDateString();
+        $dataFim = $request->filled('data_fim') ? $request->data_fim : Carbon::now()->endOfMonth()->toDateString();
 
         $perPage = $request->input('perPage', 10);
 
-        $contasQuery = Conta::where('user_id', $user->id)
+        // Totais agregados no banco (sem materializar todas as contas em PHP)
+        $totals = $this->filteredContasQuery($request)
+            ->toBase()
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN type = 'entrada' THEN value ELSE 0 END), 0) AS entrada_valor,
+                COALESCE(SUM(CASE WHEN type = 'saida' THEN value ELSE 0 END), 0) AS saida_valor
+            ")
+            ->first();
+
+        $contas = $this->filteredContasQuery($request)
+            ->with('category')
+            ->orderByDesc('created_at')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        session(['filtros_contas' => $request->query()]);
+
+        $entradaValor = $totals->entrada_valor ?? 0;
+        $saidaValor = $totals->saida_valor ?? 0;
+
+        // Navegação mês a mês preservando os filtros ativos
+        $navParams = $request->query();
+        $navPrev = route('home', array_merge($navParams, [
+            'data_inicio' => Carbon::parse($dataInicio)->subMonthNoOverflow()->toDateString(),
+            'data_fim' => Carbon::parse($dataFim)->subMonthNoOverflow()->toDateString(),
+        ]));
+        $navNext = route('home', array_merge($navParams, [
+            'data_inicio' => Carbon::parse($dataInicio)->addMonthNoOverflow()->toDateString(),
+            'data_fim' => Carbon::parse($dataFim)->addMonthNoOverflow()->toDateString(),
+        ]));
+
+        return view('home', [
+            'contas' => $contas,
+            'name' => $request->name,
+            'data_inicio' => $dataInicio,
+            'data_fim' => $dataFim,
+            'situation' => $request->situation,
+            'type' => $request->type,
+            'perPage' => $perPage,
+            'entrada' => $entradaValor,
+            'saida' => $saidaValor,
+            'MyTotal' => ($entradaValor - $saidaValor),
+            'navPrev' => $navPrev,
+            'navNext' => $navNext,
+        ]);
+    }
+
+    /**
+     * Monta a query base de contas com os filtros da listagem/exportação.
+     */
+    private function filteredContasQuery(Request $request): Builder
+    {
+        $user = auth()->user();
+
+        $dataInicio = $request->filled('data_inicio') ? $request->data_inicio : Carbon::now()->startOfMonth()->toDateString();
+        $dataFim = $request->filled('data_fim') ? $request->data_fim : Carbon::now()->endOfMonth()->toDateString();
+
+        return Conta::query()
+            ->where('user_id', $user->id)
             ->when($request->has('name'), function ($whenQuery) use ($request) {
-                $whenQuery->where('name', 'like', '%' . $request->name . '%');
+                $whenQuery->where('name', 'like', '%'.$request->name.'%');
             })
-            ->where('maturity', '>=', Carbon::parse($dataInicio)->format('Y-m-d'))
-            ->where('maturity', '<=', Carbon::parse($dataFim)->format('Y-m-d'))
+            ->where('maturity', '>=', Carbon::parse($dataInicio)->toDateString())
+            ->where('maturity', '<=', Carbon::parse($dataFim)->toDateString())
             ->when($request->filled('situation'), function ($whenQuery) use ($request) {
                 $whenQuery->where('situation', $request->situation);
             })
             ->when($request->filled('type'), function ($whenQuery) use ($request) {
                 $whenQuery->where('type', $request->type);
-            })
-            ->orderByDesc('created_at');
-        $allContas = $contasQuery->get();
-
-        $contasEntrada = $allContas->where('type', 'entrada');
-        $contasEntradaValor = $contasEntrada->sum('value');
-
-        $contasSaida = $allContas->where('type', 'saida');
-        $contasSaidaValor = $contasSaida->sum('value');
-        $MyTotal = ($contasEntradaValor - $contasSaidaValor);
-        $contas = $contasQuery->paginate($perPage)->withQueryString();
-        session(['filtros_contas' => request()->query()]);
-
-        return view('home', [
-            'contas' => $contas,
-            'name' => $request->name,
-            'data_inicio' =>  $dataInicio,
-            'data_fim' => $dataFim,
-            'situation' => $request->situation,
-            'type' => $request->type,
-            'perPage' => $perPage,
-            'entrada' => $contasEntradaValor,
-            'saida' => $contasSaidaValor,
-            'MyTotal' => $MyTotal,
-        ]);
+            });
     }
 
     public function create()
@@ -97,10 +130,15 @@ class HomeController extends Controller
         $request->validated();
 
         try {
+            $value = Money::parse($request->value);
+            if ($value === null || $value <= 0) {
+                return back()->withInput()->with('error', 'O valor precisa ser maior que zero');
+            }
+
             $contas = new Conta;
 
             $contas->name = $request->name;
-            $contas->value = str_replace(',', '.', str_replace('.', '', $request->value));
+            $contas->value = $value;
             $contas->maturity = $request->maturity;
             $contas->situation = $request->situation;
             $contas->category_id = $request->category_id;
@@ -109,19 +147,15 @@ class HomeController extends Controller
             $contas->repeat = $request->repeat ?? 0;
             $contas->note = $request->note;
 
-            if ($contas->value <= 0 || $contas->value === "") {
-                return back()->withInput()->with('error', 'O valor precisa ser maior que zero');
-            }
-
             $user = Auth::user();
             $contas->user_id = $user->id;
 
             if ($request->hasFile('image') && $request->file('image')->isValid()) {
                 $requestImage = $request->image;
                 $extension = $requestImage->extension();
-                $imageName = md5($requestImage->getClientOriginalName() . strtotime("now")) . "." . $extension;
-                $requestImage->move(public_path('img/comprovantes' . $contas->user_id), $imageName);
-                $contas->image =  $imageName;
+                $imageName = md5($requestImage->getClientOriginalName().strtotime('now')).'.'.$extension;
+                $requestImage->move(public_path('img/comprovantes'.$contas->user_id), $imageName);
+                $contas->image = $imageName;
             }
 
             $contas->save();
@@ -148,7 +182,8 @@ class HomeController extends Controller
             return redirect()->route('home', session('filtros_contas'))->with('success', 'Conta criada com sucesso!');
         } catch (Exception $e) {
             Log::error('Conta não Cadastrada.', ['mensagem' => $e->getMessage()]);
-            return back()->withInput()->with('error', 'Conta não Cadastrada: ' . $e->getMessage());
+
+            return back()->withInput()->with('error', 'Conta não Cadastrada: '.$e->getMessage());
         }
     }
 
@@ -171,7 +206,7 @@ class HomeController extends Controller
         $categorys = Category::where('user_id', $user->id)->orderBy('name', 'asc')->get();
 
         $sequenceCount = 1;
-        if (!empty($contas->repeat_group_id)) {
+        if (! empty($contas->repeat_group_id)) {
             $sequenceCount = Conta::where('user_id', $user->id)
                 ->where('repeat_group_id', $contas->repeat_group_id)
                 ->count();
@@ -191,18 +226,19 @@ class HomeController extends Controller
             $data = $request->validated();
             $data['repeat'] = $request->repeat ?? 0;
             $data['note'] = $request->note;
-            $data['value'] = str_replace(',', '.', str_replace('.', '', $request->value));
-            if ($data['value'] <= 0 || $data['value'] === "") {
+            $value = Money::parse($request->value);
+            if ($value === null || $value <= 0) {
                 return back()->withInput()->with('error', 'O valor precisa ser maior que zero');
             }
+            $data['value'] = $value;
             $data['fixed'] = (bool) ($request->fixed ?? false);
 
             if ($request->hasFile('image') && $request->file('image')->isValid()) {
                 $requestImage = $request->image;
                 $extension = $requestImage->extension();
-                $imageName = md5($requestImage->getClientOriginalName() . strtotime("now")) . "." . $extension;
-                $requestImage->move(public_path('img/comprovantes' . $user_id), $imageName);
-                $data['image'] =  $imageName;
+                $imageName = md5($requestImage->getClientOriginalName().strtotime('now')).'.'.$extension;
+                $requestImage->move(public_path('img/comprovantes'.$user_id), $imageName);
+                $data['image'] = $imageName;
             }
 
             $id = $request->id;
@@ -212,7 +248,7 @@ class HomeController extends Controller
             $scope = $request->input('update_scope', 'only_this');
             unset($data['recurrence_type'], $data['recurrence_interval'], $data['recurrence_end_date'], $data['recurrence_max_occurrences'], $data['update_scope']);
 
-            if (!empty($conta->repeat_group_id) && in_array($scope, ['this_and_next', 'all_sequence'])) {
+            if (! empty($conta->repeat_group_id) && in_array($scope, ['this_and_next', 'all_sequence'])) {
                 $repeatService->updateSequence($conta, $data, $scope);
             } else {
                 $conta->update($data);
@@ -247,7 +283,8 @@ class HomeController extends Controller
             return redirect()->route('home', session('filtros_contas'))->with('success', 'Conta atualizada com sucesso!');
         } catch (Exception $e) {
             Log::error('Conta não atualizada.', ['mensagem' => $e->getMessage()]);
-            return back()->withInput()->with('error', 'Conta não atualizada: ' . $e->getMessage());
+
+            return back()->withInput()->with('error', 'Conta não atualizada: '.$e->getMessage());
         }
     }
 
@@ -264,7 +301,8 @@ class HomeController extends Controller
                 ->with('success', "Lançamento repetido com sucesso! {$count} nova(s) ocorrência(s) gerada(s).");
         } catch (Exception $e) {
             Log::error('Erro ao repetir lançamento.', ['mensagem' => $e->getMessage()]);
-            return back()->with('error', 'Não foi possível repetir o lançamento: ' . $e->getMessage());
+
+            return back()->with('error', 'Não foi possível repetir o lançamento: '.$e->getMessage());
         }
     }
 
@@ -278,7 +316,7 @@ class HomeController extends Controller
             $recurrenceService->cancelFromConta($conta);
         }
 
-        if (!empty($conta->repeat_group_id) && in_array($scope, ['this_and_next', 'all_sequence'])) {
+        if (! empty($conta->repeat_group_id) && in_array($scope, ['this_and_next', 'all_sequence'])) {
             $repeatService->deleteSequence($conta, $scope);
             $msg = $scope === 'all_sequence' ? 'Toda a sequência foi apagada!' : 'Este e os lançamentos posteriores foram apagados!';
         } else {
@@ -292,6 +330,7 @@ class HomeController extends Controller
     public function downloadImportTemplate(ExcelImportService $excelService)
     {
         $csvContent = $excelService->generateTemplateCsv();
+
         return response($csvContent, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="modelo_importacao_contas.csv"',
@@ -319,9 +358,10 @@ class HomeController extends Controller
             ]);
         } catch (Exception $e) {
             Log::error('Erro na pré-visualização do Excel', ['error' => $e->getMessage()]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Erro ao processar arquivo: ' . $e->getMessage(),
+                'message' => 'Erro ao processar arquivo: '.$e->getMessage(),
             ], 422);
         }
     }
@@ -343,7 +383,8 @@ class HomeController extends Controller
             return redirect()->route('home')->with('success', "Importação concluída com sucesso! {$imported} lançamentos foram criados.");
         } catch (Exception $e) {
             Log::error('Erro ao confirmar importação do Excel', ['error' => $e->getMessage()]);
-            return back()->with('error', 'Erro durante a importação: ' . $e->getMessage());
+
+            return back()->with('error', 'Erro durante a importação: '.$e->getMessage());
         }
     }
 
@@ -351,7 +392,7 @@ class HomeController extends Controller
     {
         $conta = Conta::where('user_id', auth()->id())->findOrFail($id);
 
-        if (!$conta->fixed && !$conta->recurrence_id) {
+        if (! $conta->fixed && ! $conta->recurrence_id) {
             return back()->with('error', 'Esta conta não possui recorrência fixa.');
         }
 
@@ -360,105 +401,67 @@ class HomeController extends Controller
         return back()->with('success', 'Recorrência cancelada. Os lançamentos existentes foram mantidos.');
     }
 
-    public function changeSituation(Conta $id)
+    public function updateSituation(Request $request, $id)
     {
+        $validated = $request->validate([
+            'situation' => 'required|in:paid,pending,canceled',
+        ], [
+            'situation.required' => 'Informe a situação da conta.',
+            'situation.in' => 'Situação inválida.',
+        ]);
 
-        try {
-            $conta = Conta::where('user_id', auth()->id())->findOrFail($id->id);
+        $conta = Conta::where('user_id', auth()->id())->findOrFail($id);
+        $conta->update(['situation' => $validated['situation']]);
 
-            if ($conta->situation === 'paid') {
-                $novaSituacao = 'pending';
-            } elseif ($conta->situation === 'pending') {
-                $novaSituacao = 'canceled';
-            } else {
-                $novaSituacao = 'paid';
-            }
-
-            $conta->update(['situation' => $novaSituacao]);
-            return back()->withInput()->with('success', 'Situaçao da conta editada com sucesso!');
-        } catch (Exception $e) {
-            Log::error('Situaçao da conta não editada', ['mensagem' => $e->getMessage()]);
-            return back()->withInput()->with('error', 'Situaçao da conta não editada');
-        }
+        return back()->with('success', 'Situação da conta atualizada com sucesso!');
     }
 
     public function gerarCsv(Request $request)
     {
-        $user = auth()->user();
-
-        $dataInicio = $request->filled('data_inicio') ? $request->data_inicio : Carbon::now()->startOfMonth()->format('Y-m-d');
-        $dataFim = $request->filled('data_fim') ? $request->data_fim : Carbon::now()->endOfMonth()->format('Y-m-d');
-
-        $perPage = $request->input('perPage', 5);
-
-        $contasQuery = Conta::where('user_id', $user->id)
-            ->when($request->has('name'), function ($whenQuery) use ($request) {
-                $whenQuery->where('name', 'like', '%' . $request->name . '%');
-            })
-            ->where('maturity', '>=', Carbon::parse($dataInicio)->format('Y-m-d'))
-            ->where('maturity', '<=', Carbon::parse($dataFim)->format('Y-m-d'))
-            ->when($request->filled('situation'), function ($whenQuery) use ($request) {
-                $whenQuery->where('situation', $request->situation);
-            })
-            ->when($request->filled('type'), function ($whenQuery) use ($request) {
-                $whenQuery->where('type', $request->type);
-            })
-            ->orderByDesc('created_at');
-
-        $contas = $contasQuery->paginate($perPage)->withQueryString();
+        // Exporta todas as linhas filtradas (antes paginava e truncava o relatório)
+        $contas = $this->filteredContasQuery($request)
+            ->with('category')
+            ->orderByDesc('created_at')
+            ->get();
 
         $totalValor = $contas->sum('value');
 
-        // Criar o arquivo temporário
-        $csvNomeArquivo = tempnam(sys_get_temp_dir(), 'csv_' . Str::ulid());
+        $handle = fopen('php://temp', 'r+');
 
-        // Abrir o arquivo na forma de escrita
-        $arquivoAberto = fopen($csvNomeArquivo, 'w');
+        // BOM UTF-8: o Excel reconhece a codificação sem conversão para ISO-8859-1
+        fwrite($handle, "\u{FEFF}");
 
-        // Criar o cabeçalho do Excel - Usar a função mb_convert_encoding para converter carateres especiais
-        $cabecalho = ['id', 'Nome', 'Vencimento', mb_convert_encoding('Situação', 'ISO-8859-1', 'UTF-8'), 'Categoria', 'Tipo', 'Valor'];
+        $cabecalho = ['id', 'Nome', 'Vencimento', 'Situação', 'Categoria', 'Tipo', 'Valor'];
+        fputcsv($handle, $cabecalho, ';');
 
-        // Escrever o cabeçalho no arquivo
-        fputcsv($arquivoAberto, $cabecalho, ';');
-
-        // Ler os registros recuperados do banco de dados
         foreach ($contas as $conta) {
+            $situation = match ($conta->situation) {
+                'paid' => 'Pago',
+                'pending' => 'Pendente',
+                default => 'Cancelado',
+            };
 
-            $situation = $conta->situation;
-            if ($situation == "paid") {
-                $situation = "Pago";
-            } elseif ($situation == "pending") {
-                $situation = "Pendente";
-            } else {
-                $situation = "Cancelado";
-            }
-
-            // Criar o array com os dados da linha do Excel
-            $contaArray = [
-                'id' => $conta->id,
-                'nome' => mb_convert_encoding($conta->name, 'ISO-8859-1', 'UTF-8'),
-                'vencimento' => date('d/m/Y', strtotime($conta->maturity)),
-                'situacao' => mb_convert_encoding($situation, 'ISO-8859-1', 'UTF-8'),
-                'categoria' => mb_convert_encoding($conta->category->name, 'ISO-8859-1', 'UTF-8'),
-                'tipo' => mb_convert_encoding($conta->type, 'ISO-8859-1', 'UTF-8'),
-                'valor' => number_format($conta->value, 2, ',', '.'),
-            ];
-
-            // Escrever o conteúdo no arquivo
-            fputcsv($arquivoAberto, $contaArray, ';');
+            fputcsv($handle, [
+                $conta->id,
+                $conta->name,
+                $conta->maturity->format('d/m/Y'),
+                $situation,
+                $conta->category?->name,
+                $conta->type,
+                number_format((float) $conta->value, 2, ',', '.'),
+            ], ';');
         }
 
+        $rodape = ['', '', '', '', '', '', number_format((float) $totalValor, 2, ',', '.')];
+        fputcsv($handle, $rodape, ';');
 
-        // Criar o rodapé do Excel
-        $rodape = ['', '', '', '', '', '', number_format($totalValor, 2, ',', '.')];
+        rewind($handle);
+        $csvContent = stream_get_contents($handle);
+        fclose($handle);
 
-        // Escrever o conteúdo no arquivo
-        fputcsv($arquivoAberto, $rodape, ';');
-
-        // Fechar o arquivo após a escrita
-        fclose($arquivoAberto);
-
-        // Realizar o download do arquivo
-        return response()->download($csvNomeArquivo, 'relatorio_contas_' . Str::ulid() . '.csv');
+        return response($csvContent, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="relatorio_contas_'.Str::ulid().'.csv"',
+        ]);
     }
 }

@@ -3,13 +3,13 @@
 namespace App\Services;
 
 use App\Models\Conta;
+use App\Support\Money;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use RuntimeException;
 
 class ContaRepeatService
 {
@@ -20,15 +20,15 @@ class ContaRepeatService
     /**
      * Repete um lançamento gerando N ocorrências futuras em lote.
      *
-     * @param Conta $conta Lançamento original
-     * @param array $options [
-     *     'count' => int, // Quantidade de novas ocorrências a gerar (ex: 5)
-     *     'frequency' => string, // monthly, weekly, biweekly, yearly, custom
-     *     'interval' => int, // Intervalo (padrão 1, ou X dias)
-     *     'start_date' => string|null, // Data inicial da 1ª repetição (se nulo, usa vencimento original)
-     *     'custom_value' => float|string|null, // Valor personalizado para as cópias
-     *     'operation_token' => string|null, // Proteção contra duplo clique
-     * ]
+     * @param  Conta  $conta  Lançamento original
+     * @param  array  $options  [
+     *                          'count' => int, // Quantidade de novas ocorrências a gerar (ex: 5)
+     *                          'frequency' => string, // monthly, weekly, biweekly, yearly, custom
+     *                          'interval' => int, // Intervalo (padrão 1, ou X dias)
+     *                          'start_date' => string|null, // Data inicial da 1ª repetição (se nulo, usa vencimento original)
+     *                          'custom_value' => float|string|null, // Valor personalizado para as cópias
+     *                          'operation_token' => string|null, // Proteção contra duplo clique
+     *                          ]
      * @return Collection Contas criadas
      */
     public function repeat(Conta $conta, array $options): Collection
@@ -41,14 +41,14 @@ class ContaRepeatService
         $frequency = $options['frequency'] ?? 'monthly';
         $interval = max(1, (int) ($options['interval'] ?? 1));
 
-        $baseDate = !empty($options['start_date'])
+        $baseDate = ! empty($options['start_date'])
             ? Carbon::parse($options['start_date'])
             : Carbon::parse($conta->maturity);
 
         $anchorDay = Carbon::parse($conta->maturity)->day;
 
         // Proteção contra duplo envio imediato (mesma conta repetida nos últimos 5 segundos)
-        if (!empty($options['operation_token'])) {
+        if (! empty($options['operation_token'])) {
             $recent = Conta::where('user_id', $conta->user_id)
                 ->where('parent_id', $conta->id)
                 ->where('created_at', '>=', now()->subSeconds(5))
@@ -59,12 +59,13 @@ class ContaRepeatService
                     'conta_id' => $conta->id,
                     'user_id' => $conta->user_id,
                 ]);
+
                 return Conta::where('parent_id', $conta->id)->get();
             }
         }
 
-        $copyValue = !empty($options['custom_value'])
-            ? str_replace(',', '.', str_replace('.', '', (string) $options['custom_value']))
+        $copyValue = ! empty($options['custom_value'])
+            ? (Money::parse($options['custom_value']) ?? $conta->value)
             : $conta->value;
 
         return DB::transaction(function () use ($conta, $count, $frequency, $interval, $baseDate, $anchorDay, $copyValue) {
@@ -87,10 +88,10 @@ class ContaRepeatService
                 $count,
                 $interval,
                 $anchorDay,
-                !$isSameAsOriginal
+                ! $isSameAsOriginal
             );
 
-            $createdContas = new Collection();
+            $createdContas = new Collection;
             $startIndex = ($conta->repeat_index ?? 1) + 1;
 
             foreach ($dates as $indexOffset => $maturityDate) {
@@ -130,15 +131,15 @@ class ContaRepeatService
     /**
      * Atualiza lançamentos de uma sequência repetida.
      *
-     * @param Conta $conta
-     * @param array $data Dados a serem atualizados (name, value, category_id, type, note)
-     * @param string $scope 'only_this' | 'this_and_next' | 'all_sequence'
+     * @param  array  $data  Dados a serem atualizados (name, value, category_id, type, note)
+     * @param  string  $scope  'only_this' | 'this_and_next' | 'all_sequence'
      * @return int Quantidade de registros afetados
      */
     public function updateSequence(Conta $conta, array $data, string $scope = 'only_this'): int
     {
         if (empty($conta->repeat_group_id) || $scope === 'only_this') {
             $conta->update($data);
+
             return 1;
         }
 
@@ -179,14 +180,14 @@ class ContaRepeatService
     /**
      * Exclui lançamentos de uma sequência repetida.
      *
-     * @param Conta $conta
-     * @param string $scope 'only_this' | 'this_and_next' | 'all_sequence'
+     * @param  string  $scope  'only_this' | 'this_and_next' | 'all_sequence'
      * @return int Quantidade de registros excluídos
      */
     public function deleteSequence(Conta $conta, string $scope = 'only_this'): int
     {
         if (empty($conta->repeat_group_id) || $scope === 'only_this') {
             $conta->delete();
+
             return 1;
         }
 

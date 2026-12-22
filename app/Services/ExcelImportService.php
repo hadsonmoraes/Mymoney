@@ -4,12 +4,12 @@ namespace App\Services;
 
 use App\Models\Category;
 use App\Models\Conta;
+use App\Support\Money;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use ZipArchive;
 
@@ -38,7 +38,7 @@ class ExcelImportService
 
         $output = fopen('php://temp', 'r+');
         // Adiciona BOM UTF-8 para Excel abrir com acentuação correta
-        fputs($output, "\xEF\xBB\xBF");
+        fwrite($output, "\xEF\xBB\xBF");
         fputcsv($output, $headers, ';');
 
         foreach ($sampleRows as $row) {
@@ -79,7 +79,7 @@ class ExcelImportService
         }
 
         // Carrega categorias do usuário para busca rápida em memória
-        $userCategories = Category::where('user_id', $userId)->get()->keyBy(fn($c) => mb_strtolower(trim($c->name)));
+        $userCategories = Category::where('user_id', $userId)->get()->keyBy(fn ($c) => mb_strtolower(trim($c->name)));
 
         $validRows = [];
         $invalidRows = [];
@@ -105,7 +105,7 @@ class ExcelImportService
 
             $validation = $this->validateRow($row, $rowNumber, $userId, $userCategories, $headerMap);
 
-            if (!empty($validation['missing_category'])) {
+            if (! empty($validation['missing_category'])) {
                 $missingCategories[$validation['missing_category']] = true;
             }
 
@@ -170,7 +170,7 @@ class ExcelImportService
         $cacheKey = "excel_import_{$userId}_{$importToken}";
         $data = Cache::get($cacheKey);
 
-        if (!$data || $data['user_id'] !== $userId) {
+        if (! $data || $data['user_id'] !== $userId) {
             throw new Exception('Sessão de importação expirada ou inválida. Por favor, envie o arquivo novamente.');
         }
 
@@ -179,10 +179,10 @@ class ExcelImportService
             return 0;
         }
 
-        $createMissingCategories = !empty($options['create_missing_categories']);
+        $createMissingCategories = ! empty($options['create_missing_categories']);
 
         return DB::transaction(function () use ($validRows, $userId, $createMissingCategories, $cacheKey) {
-            $userCategories = Category::where('user_id', $userId)->get()->keyBy(fn($c) => mb_strtolower(trim($c->name)));
+            $userCategories = Category::where('user_id', $userId)->get()->keyBy(fn ($c) => mb_strtolower(trim($c->name)));
             $importedCount = 0;
 
             foreach ($validRows as $row) {
@@ -191,7 +191,7 @@ class ExcelImportService
 
                 if (isset($userCategories[$catName])) {
                     $categoryId = $userCategories[$catName]->id;
-                } elseif ($createMissingCategories && !empty($row['category_name'])) {
+                } elseif ($createMissingCategories && ! empty($row['category_name'])) {
                     $newCat = Category::create([
                         'name' => $row['category_name'],
                         'user_id' => $userId,
@@ -217,6 +217,7 @@ class ExcelImportService
             }
 
             Cache::forget($cacheKey);
+
             return $importedCount;
         });
     }
@@ -232,14 +233,14 @@ class ExcelImportService
         // 1. Data
         $rawDate = isset($headerMap['date']) ? trim($row[$headerMap['date']] ?? '') : trim($row[0] ?? '');
         $date = $this->parseDate($rawDate);
-        if (!$date) {
+        if (! $date) {
             $errors[] = "Data inválida ou vazia ('{$rawDate}'). Utilize o formato DD/MM/AAAA.";
         }
 
         // 2. Descrição / Nome
         $name = isset($headerMap['name']) ? trim($row[$headerMap['name']] ?? '') : trim($row[1] ?? '');
         if ($name === '') {
-            $errors[] = "Descrição/Nome é obrigatório.";
+            $errors[] = 'Descrição/Nome é obrigatório.';
         }
 
         // 3. Tipo
@@ -249,7 +250,7 @@ class ExcelImportService
             'saida', 'saída', 'despesa', 'out', 'débito', 'debito' => 'saida',
             default => null,
         };
-        if (!$type) {
+        if (! $type) {
             $errors[] = "Tipo inválido ('{$rawType}'). Informe 'Entrada' ou 'Saída'.";
         }
 
@@ -264,7 +265,7 @@ class ExcelImportService
         $categoryName = isset($headerMap['category']) ? trim($row[$headerMap['category']] ?? '') : trim($row[4] ?? '');
         if ($categoryName !== '') {
             $catLower = mb_strtolower($categoryName);
-            if (!isset($userCategories[$catLower])) {
+            if (! isset($userCategories[$catLower])) {
                 $missingCategory = $categoryName;
             }
         }
@@ -322,7 +323,7 @@ class ExcelImportService
             }
         }
 
-        return !empty($map) ? $map : null;
+        return ! empty($map) ? $map : null;
     }
 
     /**
@@ -366,24 +367,7 @@ class ExcelImportService
      */
     public function parseMoney(string $raw): ?float
     {
-        $clean = trim($raw);
-        if ($clean === '') {
-            return null;
-        }
-
-        $clean = preg_replace('/[^\d,\.]/', '', $clean);
-
-        // Se contiver vírgula, tratamos como separador decimal brasileiro
-        if (str_contains($clean, ',')) {
-            $clean = str_replace('.', '', $clean);
-            $clean = str_replace(',', '.', $clean);
-        }
-
-        if (!is_numeric($clean)) {
-            return null;
-        }
-
-        return (float) $clean;
+        return Money::parse($raw);
     }
 
     /**
@@ -419,6 +403,7 @@ class ExcelImportService
         }
 
         fclose($stream);
+
         return $rows;
     }
 
@@ -427,7 +412,7 @@ class ExcelImportService
      */
     protected function parseXlsxFile(string $filePath): array
     {
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($filePath) !== true) {
             return [];
         }
@@ -448,12 +433,12 @@ class ExcelImportService
         $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
         $zip->close();
 
-        if (!$sheetXml) {
+        if (! $sheetXml) {
             return [];
         }
 
         $xml = simplexml_load_string($sheetXml);
-        if (!$xml || !isset($xml->sheetData->row)) {
+        if (! $xml || ! isset($xml->sheetData->row)) {
             return [];
         }
 
@@ -499,12 +484,14 @@ class ExcelImportService
         for ($i = 0; $i < $len; $i++) {
             $num = $num * 26 + (ord($letters[$i]) - ord('A') + 1);
         }
+
         return $num - 1;
     }
 
     protected function isHeaderRow(array $row): bool
     {
         $joined = mb_strtolower(implode(';', $row));
+
         return (str_contains($joined, 'data') || str_contains($joined, 'venc'))
             && (str_contains($joined, 'nome') || str_contains($joined, 'descri'))
             || (str_contains($joined, 'valor') && str_contains($joined, 'tipo'));
@@ -512,6 +499,6 @@ class ExcelImportService
 
     protected function isEmptyRow(array $row): bool
     {
-        return empty(array_filter($row, fn($cell) => trim((string) $cell) !== ''));
+        return empty(array_filter($row, fn ($cell) => trim((string) $cell) !== ''));
     }
 }

@@ -15,6 +15,22 @@ services:
     networks:
       - mymoney
 
+  scheduler:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+    container_name: mymoney-scheduler
+    restart: unless-stopped
+    # Roda o agendador de tarefas (finance:process-recurrences e futuros jobs)
+    command: php artisan schedule:work
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - mymoney
+
   mysql:
     image: mysql:8.4
     container_name: mymoney-mysql

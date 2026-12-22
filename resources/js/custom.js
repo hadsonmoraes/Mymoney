@@ -501,6 +501,89 @@ window.confirmarCancelamentoRecorrencia = function (contaId, contaName) {
     });
 };
 
+// 5. Cancelamento de Lançamento (marca situação como "canceled") via Swal.fire
+window.confirmarCancelamentoConta = function (contaId, contaName, urlSituacao) {
+    Swal.fire({
+        title: 'Cancelar lançamento?',
+        html: `
+            <div class="text-start">
+                <p class="mb-2">
+                    <strong>"${contaName}"</strong>
+                </p>
+                <p class="small text-muted mb-1">
+                    O lançamento será marcado como <strong>cancelado</strong> e sairá dos
+                    totais de contas a pagar.
+                </p>
+                <p class="small text-muted mb-0">
+                    Você poderá reativá-lo depois clicando na situação.
+                </p>
+            </div>`,
+        icon: 'warning',
+        theme: localStorage.getItem('theme'),
+        showCancelButton: true,
+        cancelButtonColor: '#0d6efd',
+        cancelButtonText: 'Voltar',
+        confirmButtonColor: '#dc3545',
+        confirmButtonText: 'Sim, cancelar!',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = urlSituacao;
+            form.style.display = 'none';
+
+            const campos = {
+                _token: document.querySelector('meta[name="csrf-token"]')?.content,
+                situation: 'canceled',
+            };
+
+            Object.entries(campos).forEach(([nome, valor]) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = nome;
+                input.value = valor;
+                form.appendChild(input);
+            });
+
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+};
+
+// 5.1 Confirmação genérica (SweetAlert2) para ações POST simples via data-*
+window.confirmarAcaoSimples = function (btn) {
+    const { url, title, message, confirmText, confirmColor } = btn.dataset;
+
+    Swal.fire({
+        title: title || 'Confirmar ação?',
+        html: `<p class="small text-muted mb-0">${message || ''}</p>`,
+        icon: 'warning',
+        theme: localStorage.getItem('theme'),
+        showCancelButton: true,
+        cancelButtonColor: '#0d6efd',
+        cancelButtonText: 'Voltar',
+        confirmButtonColor: confirmColor || '#dc3545',
+        confirmButtonText: confirmText || 'Sim, continuar!',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = url;
+            form.style.display = 'none';
+
+            const token = document.createElement('input');
+            token.type = 'hidden';
+            token.name = '_token';
+            token.value = document.querySelector('meta[name="csrf-token"]')?.content;
+            form.appendChild(token);
+
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+};
+
 // 6. Manipulação de Importação via Excel / CSV
 document.addEventListener('DOMContentLoaded', function () {
     const btnAnalisar = document.getElementById('btnAnalisarExcel');
