@@ -68,7 +68,7 @@
                                         @php
                                             $statusClasses = match ($recurrence->status) {
                                                 'active' => 'bg-success-600 text-white dark:bg-success-500/15 dark:text-success-300',
-                                                'paused' => 'bg-yellow-400 text-black dark:bg-warning-500/15 dark:text-warning-300',
+                                                'paused' => 'bg-warning-600 text-white dark:bg-warning-500/15 dark:text-warning-300',
                                                 'completed' => 'bg-gray-500 text-white dark:bg-gray-500/20 dark:text-gray-300',
                                                 default => 'bg-error-600 text-white dark:bg-error-500/15 dark:text-error-300',
                                             };
@@ -89,8 +89,11 @@
                                                 <span class="font-semibold">R$ {{ number_format((float) $recurrence->value, 2, ',', '.') }}</span>
                                             </td>
                                             <td class="align-middle">
-                                                <span class="inline-flex items-center gap-1 whitespace-nowrap"
-                                                    style="color: {{ $recurrence->type == 'entrada' ? 'green' : 'red' }};">
+                                                <span @class([
+                                                    'inline-flex items-center gap-1 whitespace-nowrap',
+                                                    'text-success-700 dark:text-success-400' => $recurrence->type == 'entrada',
+                                                    'text-error-700 dark:text-error-400' => $recurrence->type != 'entrada',
+                                                ])>
                                                     @if ($recurrence->type == 'entrada')
                                                         <x-svg.arrow-up class="size-4 shrink-0" /> Entrada
                                                     @else

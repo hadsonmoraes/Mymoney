@@ -2,11 +2,12 @@
 
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecurrenceController;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -37,8 +38,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/contas/{id}/cancelar-recorrencia', [HomeController::class, 'cancelFixed'])->name('contas.cancelar-recorrencia');
     Route::post('/contas/{id}/repetir', [HomeController::class, 'repeat'])->name('contas.repeat');
     Route::post('/contas/{id}/situacao', [HomeController::class, 'updateSituation'])->name('contas.situacao');
-    Route::post('/user/sidebar-toggle', [profileController::class, 'toggleSidebar'])->name('usuario.sidebar.toggle');
-    Route::post('/user/dark-mode', [profileController::class, 'darkMode'])->name('usuario.darkmode');
 
     Route::get('/dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
 
@@ -69,8 +68,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/contas/importar/confirm', [HomeController::class, 'importExcelConfirm'])->name('contas.importar.confirm');
 
     // Central de Lembretes Internos
-    Route::get('/lembretes', [\App\Http\Controllers\NotificationController::class, 'index'])->name('lembretes.index');
-    Route::post('/lembretes/{id}/lida', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('lembretes.read');
-    Route::post('/lembretes/marcar-todas-lidas', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('lembretes.read-all');
-    Route::post('/lembretes/configuracoes', [\App\Http\Controllers\NotificationController::class, 'updateSettings'])->name('lembretes.settings');
+    Route::get('/lembretes', [NotificationController::class, 'index'])->name('lembretes.index');
+    Route::post('/lembretes/{id}/lida', [NotificationController::class, 'markAsRead'])->name('lembretes.read');
+    Route::post('/lembretes/marcar-todas-lidas', [NotificationController::class, 'markAllAsRead'])->name('lembretes.read-all');
+    Route::post('/lembretes/configuracoes', [NotificationController::class, 'updateSettings'])->name('lembretes.settings');
 });

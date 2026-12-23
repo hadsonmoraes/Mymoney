@@ -14,7 +14,7 @@
                             <p class="page-subtitle">Atualize seus dados pessoais e senha com uma experiência mais limpa.</p>
                         </div>
                         <a href="{{ route('home') }}" class="action-button action-button-outline-secondary">
-                            <i class="fa-solid fa-arrow-left me-1"></i> Voltar
+                            <x-svg.arrow-left class="size-4 me-1" /> Voltar
                         </a>
                     </div>
                 </div>

@@ -15,12 +15,12 @@
                                 <h1 class="page-title mb-0">Visualizar conta</h1>
                                 @if ($contas->is_repeated)
                                     <span class="status-badge bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border">
-                                        <i class="fa-solid fa-clone me-1"></i>{{ $contas->repeat_label ?: 'Repetido' }}
+                                        <x-svg.copy class="size-4" />{{ $contas->repeat_label ?: 'Repetido' }}
                                     </span>
                                 @endif
                                 @if ($contas->is_recurring)
                                     <span class="status-badge bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 border">
-                                        <i class="fa-solid fa-arrows-rotate me-1"></i>Recorrente
+                                        <x-svg.repeat class="size-4" />Recorrente
                                         ({{ $contas->recurrence?->frequency_label ?? 'Mensal' }})
                                     </span>
                                 @endif
@@ -31,13 +31,13 @@
                         <div class="flex flex-wrap gap-2">
                             <button type="button" class="action-button action-button-outline-info" data-ui-modal-toggle
                                 data-ui-modal-target="#modalRepetirLancamento">
-                                <i class="fa-solid fa-clone me-1"></i> Repetir lançamento
+                                <x-svg.copy class="size-4 me-1" /> Repetir lançamento
                             </button>
                             <a href="{{ route('contas.edit', ['id' => $contas->id]) }}" class="action-button action-button-outline-primary">
-                                <i class="fa-solid fa-pen me-1"></i> Editar
+                                <x-svg.pencil class="size-4 me-1" /> Editar
                             </a>
                             <a href="{{ route('home', session('filtros_contas')) }}" class="action-button action-button-outline-secondary">
-                                <i class="fa-solid fa-arrow-left me-1"></i> Voltar
+                                <x-svg.arrow-left class="size-4 me-1" /> Voltar
                             </a>
                         </div>
                     </div>
@@ -84,11 +84,11 @@
                             </div>
 
                             <div class="mb-3">
-                                <label for="image" class="field-label">Comprovante:</label>
+                                <label for="image" class="field-label">Comprovante</label>
                                 @if (!empty($contas->image))
-                                    <a class="field-control no-underline"
+                                    <a class="field-control no-underline inline-flex items-center gap-1"
                                         href="{{ url('img/comprovantes/' . Auth::id() . '/' . $contas->image) }}"
-                                        target="_blank">Visualizar <i class="fas fa-download"></i>
+                                        target="_blank">Visualizar <x-svg.link class="size-4" />
                                     </a>
                                 @else
                                     <a class="field-control no-underline pointer-events-none opacity-50">Sem comprovante</a>
@@ -127,7 +127,7 @@
                             </div>
 
                             <div class="mb-3 lg:col-span-4">
-                                <label for="note" class="field-label">Nota:</label>
+                                <label for="note" class="field-label">Nota</label>
                                 <div class="field-control bg-white dark:bg-gray-800" style="min-height: 120px;">
                                     {!! $contas->note !!}
                                 </div>
@@ -148,7 +148,7 @@
                     @csrf
                     <div class="ui-modal-header">
                         <h5 class="ui-modal-title" id="modalRepetirLancamentoLabel">
-                            <i class="fa-solid fa-clone text-blue-light-700 dark:text-blue-light-300 me-2"></i>Repetir lançamento
+                            <x-svg.copy class="size-5 text-blue-light-700 dark:text-blue-light-300 me-2" />Repetir lançamento
                         </h5>
                         <button type="button" class="ui-modal-close" data-ui-modal-dismiss aria-label="Fechar"></button>
                     </div>
@@ -216,7 +216,7 @@
                         <button type="button" class="action-button action-button-outline-secondary"
                             data-ui-modal-dismiss>Cancelar</button>
                         <button type="submit" class="action-button action-button-primary">
-                            <i class="fa-solid fa-check me-1"></i>Repetir lançamento
+                            <x-svg.check class="size-4 me-1" />Repetir lançamento
                         </button>
                     </div>
                 </form>

@@ -14,7 +14,7 @@
                             <p class="page-subtitle">Crie categorias para organizar melhor seus lançamentos.</p>
                         </div>
                         <a href="{{ route('category.index') }}" class="action-button action-button-outline-secondary">
-                            <i class="fa-solid fa-arrow-left me-1"></i> Voltar
+                            <x-svg.arrow-left class="size-4 me-1" /> Voltar
                         </a>
                     </div>
                 </div>

@@ -772,6 +772,32 @@
   font-weight: 600;
 }
 
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  margin-top: 1.75rem;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  border-left: 2px solid rgb(255 255 255 / 30%);
+  padding-left: 0.875rem;
+}
+
+.summary-item strong {
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.summary-item span {
+  color: rgb(255 255 255 / 70%);
+  font-size: 0.8125rem;
+}
+
 .auth-note {
   color: var(--app-muted);
   font-size: 0.9rem;

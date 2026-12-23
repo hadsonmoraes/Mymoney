@@ -1,36 +1,5 @@
 
 
-const toggleButton = document.getElementById('toggleSidebar');
-const sidebar = document.getElementById('sidebar');
-const content = document.getElementById('content');
-
-if (toggleButton && sidebar && content) {
-    toggleButton.addEventListener('click', function () {
-        const isCollapsed = sidebar.classList.toggle('collapsed');
-        document.body.classList.toggle('sidebar-collapsed', isCollapsed);
-        toggleButton.setAttribute('aria-expanded', String(!isCollapsed));
-
-        const sidebarOpen = !isCollapsed;
-
-        fetch('/user/sidebar-toggle', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            },
-            body: JSON.stringify({
-                sidebar_open: sidebarOpen
-            })
-        }).then(response => {
-            if (!response.ok) {
-                console.error('Erro ao salvar o estado do sidebar');
-            }
-        }).catch(error => {
-            console.error('Erro na requisição:', error);
-        });
-    });
-}
-
 window.confirmarExclusao = function (event, contaId) {
 
     event.preventDefault();
@@ -96,60 +65,6 @@ if (document.querySelector('.select2')) {
         console.error('Erro ao carregar Select2:', error);
     });
 }
-const toggleThemeButton = document.getElementById('toggleTheme');
-if (toggleThemeButton) {
-    toggleThemeButton.addEventListener('click', () => {
-        const current = document.body.classList.contains('theme-dark') ? 'theme-dark' : 'theme-light';
-        const next = current === 'theme-dark' ? 'theme-light' : 'theme-dark';
-
-        document.body.classList.remove(current);
-        document.body.classList.add(next);
-
-        fetch('/user/dark-mode', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            },
-            body: JSON.stringify({ theme: next })
-
-        }).then(response => {
-            if (!response.ok) {
-                console.error('Erro ao salvar o tema');
-            }
-        }).catch(error => {
-            console.error('Erro ao salvar tema:', error);
-        });
-        updateThemeIcon(next);
-    });
-}
-
-function applySavedTheme() {
-    const savedTheme = document.body.dataset.theme || 'theme-light';
-    document.body.classList.remove('theme-light', 'theme-dark');
-    document.body.classList.add(savedTheme);
-    updateThemeIcon(savedTheme);
-}
-
-function updateThemeIcon(theme) {
-    const icon = document.getElementById('themeIcon');
-    const text = document.getElementById('themeText');
-    if (!icon) return;
-
-    if (theme === 'theme-dark') {
-        icon.classList.remove('fa-sun');
-        icon.classList.add('fa-moon');
-        text.innerText = ' Modo Escuro';
-        document.body.setAttribute('data-color-scheme', 'dark')
-    } else {
-        icon.classList.remove('fa-moon');
-        icon.classList.add('fa-sun');
-        text.innerText = ' Modo Claro';
-        document.body.setAttribute('data-color-scheme', 'light')
-    }
-}
-
-applySavedTheme();
 
 // ==========================================
 // Recorrência & Repetição de Lançamentos
@@ -338,6 +253,37 @@ document.addEventListener('DOMContentLoaded', function () {
         if (event.key === 'Escape') {
             document.querySelectorAll('[data-ui-modal]:not(.hidden)').forEach(hideUiModal);
             closeUiDropdowns();
+            return;
+        }
+
+        if (event.key === 'Tab') {
+            const openModal = document.querySelector('[data-ui-modal]:not(.hidden)');
+            if (!openModal) {
+                return;
+            }
+
+            const focusableElements = Array.from(openModal.querySelectorAll(
+                'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+            )).filter(element => element.getClientRects().length > 0);
+
+            if (focusableElements.length === 0) {
+                event.preventDefault();
+                return;
+            }
+
+            const firstElement = focusableElements[0];
+            const lastElement = focusableElements[focusableElements.length - 1];
+
+            if (!openModal.contains(document.activeElement)) {
+                event.preventDefault();
+                firstElement.focus();
+            } else if (event.shiftKey && document.activeElement === firstElement) {
+                event.preventDefault();
+                lastElement.focus();
+            } else if (!event.shiftKey && document.activeElement === lastElement) {
+                event.preventDefault();
+                firstElement.focus();
+            }
         }
     });
 
@@ -360,7 +306,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const btn = document.getElementById('btnSubmitRepetir');
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Processando...';
+                btn.innerHTML = '<svg class="me-1 inline size-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>Processando...';
             }
         });
     }

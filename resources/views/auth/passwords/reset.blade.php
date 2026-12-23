@@ -11,7 +11,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-12">
                             <div class="auth-aside flex flex-col justify-between p-6 lg:col-span-5 lg:p-12">
                                 <div>
-                                    <span class="auth-badge mb-4"><i class="fa-solid fa-key"></i> Nova senha</span>
+                                    <span class="auth-badge mb-4"><x-svg.key class="size-4" /> Nova senha</span>
                                     <h1 class="mb-3">Escolha uma senha nova e forte.</h1>
                                     <p class="mb-4">Use o formulário ao lado para redefinir o acesso da sua conta.</p>
                                 </div>

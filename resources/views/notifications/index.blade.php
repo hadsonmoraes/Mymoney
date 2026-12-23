@@ -2,23 +2,26 @@
 
 @section('content')
     <div class="w-full">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="text-2xl font-semibold mb-1"><i class="fa-solid fa-bell text-warning-700 dark:text-warning-400 me-2"></i>Central de Lembretes Internos</h2>
-                <p class="text-gray-500 dark:text-gray-400 mb-0">Acompanhe vencimentos, contas próximas e atrasadas em um só lugar.</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" class="action-button action-button-outline-secondary" data-ui-modal-toggle data-ui-modal-target="#settingsModal">
-                    <i class="fa-solid fa-gear me-1"></i> Configurações
-                </button>
-                @if ($summary['unread'] > 0)
-                    <form action="{{ route('lembretes.read-all') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="action-button action-button-outline-primary">
-                            <i class="fa-solid fa-check-double me-1"></i> Marcar todas como lidas
-                        </button>
-                    </form>
-                @endif
+        <div class="page-hero mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="metric-label mb-2">Lembretes</div>
+                    <h1 class="page-title mb-1">Central de Lembretes Internos</h1>
+                    <p class="page-subtitle">Acompanhe vencimentos, contas próximas e atrasadas em um só lugar.</p>
+                </div>
+                <div class="tool-row">
+                    <button type="button" class="action-button action-button-outline-secondary" data-ui-modal-toggle data-ui-modal-target="#settingsModal">
+                        <x-svg.gear class="size-4 me-1" /> Configurações
+                    </button>
+                    @if ($summary['unread'] > 0)
+                        <form action="{{ route('lembretes.read-all') }}" method="POST">
+                            @csrf
+                            <button type="submit" class="action-button action-button-outline-primary">
+                                <x-svg.check class="size-4 me-1" /> Marcar todas como lidas
+                            </button>
+                        </form>
+                    @endif
+                </div>
             </div>
         </div>
 
@@ -83,11 +86,10 @@
         <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <div class="p-0">
                 @if ($notifications->isEmpty())
-                    <div class="text-center py-5">
-                        <i class="fa-regular fa-bell-slash fa-3x text-gray-500 dark:text-gray-400 mb-3"></i>
-                        <h5 class="text-gray-500 dark:text-gray-400">Nenhum lembrete encontrado</h5>
-                        <p class="text-gray-500 dark:text-gray-400 text-sm">Todos os seus compromissos financeiros estão em dia ou os filtros
-                            selecionados não contêm avisos.</p>
+                    <div class="empty-state">
+                        <div class="icon"><x-svg.bell class="size-6" /></div>
+                        <div class="font-semibold text-gray-800 dark:text-gray-200">Nenhum lembrete encontrado</div>
+                        <div>Todos os seus compromissos financeiros estão em dia ou os filtros selecionados não contêm avisos.</div>
                     </div>
                 @else
                     <div class="divide-y divide-gray-200 dark:divide-gray-700">
@@ -97,28 +99,27 @@
                                 <div class="flex items-start gap-3">
                                     <div>
                                         @if ($notification->type === 'due_today')
-                                            <span class="status-badge bg-error-600 text-white rounded-full"><i
-                                                    class="fa-solid fa-triangle-exclamation"></i> Hoje</span>
+                                            <span class="status-badge bg-error-600 text-white rounded-full"><x-svg.alert
+                                                    class="size-3.5" /> Hoje</span>
                                         @elseif ($notification->type === 'upcoming')
-                                            <span class="status-badge bg-warning-500 text-gray-900 dark:text-gray-100 rounded-full"><i
-                                                    class="fa-regular fa-clock"></i> Próximo</span>
+                                            <span class="status-badge bg-warning-500 text-gray-900 dark:text-gray-100 rounded-full"><x-svg.time
+                                                    class="size-3.5" /> Próximo</span>
                                         @else
-                                            <span class="status-badge bg-gray-900 text-white rounded-full"><i
-                                                    class="fa-solid fa-circle-exclamation"></i> Vencido</span>
+                                            <span class="status-badge bg-gray-900 text-white rounded-full"><x-svg.octagon-alert
+                                                    class="size-3.5" /> Vencido</span>
                                         @endif
                                     </div>
                                     <div>
                                         <h6 class="mb-1 text-gray-900 dark:text-gray-100">{{ $notification->title }}</h6>
                                         <p class="mb-1 text-gray-600 dark:text-gray-300 text-sm font-normal">{{ $notification->message }}</p>
                                         <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                                            <span><i class="fa-regular fa-calendar me-1"></i>Vencimento:
+                                            <span class="inline-flex items-center"><x-svg.calendar class="size-3.5 me-1" />Vencimento:
                                                 {{ $notification->reference_date ? $notification->reference_date->format('d/m/Y') : '-' }}</span>
                                             @if ($notification->read_at)
-                                                <span class="text-success-700 dark:text-success-400"><i class="fa-solid fa-check me-1"></i>Lido em
+                                                <span class="text-success-700 dark:text-success-400 inline-flex items-center"><x-svg.check class="size-3.5 me-1" />Lido em
                                                     {{ $notification->read_at->format('d/m/Y H:i') }}</span>
                                             @else
-                                                <span class="text-brand-600 dark:text-brand-400"><i class="fa-solid fa-circle me-1"
-                                                        style="font-size: 8px;"></i>Não lido</span>
+                                                <span class="text-brand-600 dark:text-brand-400 inline-flex items-center"><x-svg.dot class="size-2 me-1" />Não lido</span>
                                             @endif
                                         </div>
                                     </div>
@@ -128,7 +129,7 @@
                                     @if ($notification->conta_id)
                                         <a href="{{ route('contas.show', $notification->conta_id) }}"
                                             class="action-button action-button-sm action-button-outline-info" title="Ver Lançamento">
-                                            <i class="fa-solid fa-eye me-1"></i> Ver Conta
+                                            <x-svg.eye class="size-4 me-1" /> Ver Conta
                                         </a>
                                     @endif
                                     @if (is_null($notification->read_at))
@@ -136,7 +137,7 @@
                                             @csrf
                                             <button type="submit" class="action-button action-button-sm action-button-outline-success"
                                                 title="Marcar como lido">
-                                                <i class="fa-solid fa-check"></i>
+                                                <x-svg.check class="size-4" />
                                             </button>
                                         </form>
                                     @endif
@@ -161,7 +162,7 @@
                 <form action="{{ route('lembretes.settings') }}" method="POST">
                     @csrf
                     <div class="ui-modal-header">
-                        <h5 class="ui-modal-title" id="settingsModalLabel"><i class="fa-solid fa-gear me-2"></i>Configurações
+                        <h5 class="ui-modal-title" id="settingsModalLabel"><x-svg.gear class="size-5 me-2" />Configurações
                             de Lembretes</h5>
                         <button type="button" class="ui-modal-close" data-ui-modal-dismiss aria-label="Fechar"></button>
                     </div>

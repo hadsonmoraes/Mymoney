@@ -17,7 +17,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-12">
                             <div class="auth-aside flex flex-col justify-between p-6 lg:col-span-5 lg:p-12">
                                 <div>
-                                    <span class="auth-badge mb-4"><i class="fa-solid fa-chart-line"></i> Controle financeiro
+                                    <span class="auth-badge mb-4"><x-svg.bar-chart class="size-4" /> Controle financeiro
                                         moderno</span>
                                     <h1 class="mb-3">Uma visão mais limpa das suas finanças.</h1>
                                     <p class="mb-4">Acesse seu painel com uma experiência mais rápida, elegante e fácil de

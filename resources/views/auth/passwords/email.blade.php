@@ -11,7 +11,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-12">
                             <div class="auth-aside flex flex-col justify-between p-6 lg:col-span-5 lg:p-12">
                                 <div>
-                                    <span class="auth-badge mb-4"><i class="fa-solid fa-envelope"></i> Recuperação de
+                                    <span class="auth-badge mb-4"><x-svg.envelope class="size-4" /> Recuperação de
                                         acesso</span>
                                     <h1 class="mb-3">Redefina sua senha com segurança.</h1>
                                     <p class="mb-4">Informe seu e-mail e enviaremos um link para criar uma nova senha.</p>

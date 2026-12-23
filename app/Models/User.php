@@ -21,8 +21,6 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'sidebar',
-        'darkmode',
         'reminder_upcoming',
         'reminder_days_before',
         'reminder_overdue',

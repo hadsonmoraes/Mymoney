@@ -9,7 +9,7 @@
                 <div class="w-full max-w-2xl">
                     <div class="auth-card overflow-hidden">
                         <div class="p-6 text-center lg:p-12">
-                            <div class="auth-badge mb-4"><i class="fa-solid fa-shield-heart"></i> Verificação necessária</div>
+                            <div class="auth-badge mb-4"><x-svg.shield-check class="size-4" /> Verificação necessária</div>
                             <h2 class="page-title mb-2">{{ __('Verify Your Email Address') }}</h2>
                             <p class="auth-note mb-4">
                                 {{ __('Before proceeding, please check your email for a verification link.') }}

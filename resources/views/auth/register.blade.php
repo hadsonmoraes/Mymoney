@@ -11,7 +11,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-12">
                             <div class="auth-aside flex flex-col justify-between p-6 lg:col-span-5 lg:p-12">
                                 <div>
-                                    <span class="auth-badge mb-4"><i class="fa-solid fa-user-plus"></i> Criação rápida de
+                                    <span class="auth-badge mb-4"><x-svg.user-plus class="size-4" /> Criação rápida de
                                         conta</span>
                                     <h1 class="mb-3">Comece com uma interface mais sofisticada.</h1>
                                     <p class="mb-4">Em poucos passos você cria sua conta e já entra no painel para

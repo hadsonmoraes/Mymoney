@@ -310,15 +310,18 @@
                                                     <button type="submit" title="{{ $dicaSituacao }}" @class([
                                                         'status-pill cursor-pointer',
                                                         'bg-success-600 text-white dark:bg-success-500/15 dark:text-success-300' => $conta->status === 'success',
-                                                        'bg-yellow-400 text-black dark:bg-warning-500/15 dark:text-warning-300' => $conta->status === 'warning',
+                                                        'bg-warning-600 text-white dark:bg-warning-500/15 dark:text-warning-300' => $conta->status === 'warning',
                                                         'bg-error-600 text-white dark:bg-error-500/15 dark:text-error-300' => $conta->status === 'danger',
                                                     ])>{{ $conta->situation_name }}</button>
                                                 </form>
                                             </td>
                                             <td class="align-middle">{{ $conta->category->name }}</td>
-                                            <td class="align-middle"
-                                                style="color: {{ ucfirst($conta->type) == 'Entrada' ? 'green' : 'red' }};">
-                                                <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                                            <td class="align-middle">
+                                                <span @class([
+                                                    'inline-flex items-center gap-1 whitespace-nowrap',
+                                                    'text-success-700 dark:text-success-400' => ucfirst($conta->type) == 'Entrada',
+                                                    'text-error-700 dark:text-error-400' => ucfirst($conta->type) != 'Entrada',
+                                                ])>
                                                     @if (ucfirst($conta->type) == 'Entrada')
                                                         <x-svg.arrow-up class="size-4 shrink-0" /> Entrada
                                                     @else
@@ -442,7 +445,7 @@
                                     @if (count($contas) == 0)
                                         <tr>
 
-                                            <td colspan="8">
+                                            <td colspan="7">
                                                 <div class="empty-state">
                                                     <div class="icon"><x-svg.box class="size-6" /></div>
                                                     <div class="font-semibold text-gray-800 dark:text-gray-200">Nenhuma conta encontrada</div>
@@ -667,8 +670,8 @@
                             <div
                                 class="hidden rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-sm text-error-700 dark:border-error-800 dark:bg-error-950 dark:text-error-200"
                                 id="excelErrorsBox">
-                                <h6 class="notice-heading text-sm font-bold mb-1"><i
-                                        class="fa-solid fa-circle-exclamation me-1"></i>Erros encontrados (estas linhas
+                                <h6 class="notice-heading text-sm font-bold mb-1"><x-svg.octagon-alert
+                                        class="me-1 inline size-4" />Erros encontrados (estas linhas
                                     serão ignoradas):</h6>
                                 <ul class="mb-0 ps-3" id="excelErrorsList"></ul>
                             </div>
@@ -677,8 +680,8 @@
                             <div
                                 class="hidden rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-sm text-warning-700 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-200"
                                 id="excelWarningsBox">
-                                <h6 class="notice-heading text-sm font-bold mb-1"><i
-                                        class="fa-solid fa-triangle-exclamation me-1"></i>Avisos de duplicidade potencial:
+                                <h6 class="notice-heading text-sm font-bold mb-1"><x-svg.alert
+                                        class="me-1 inline size-4" />Avisos de duplicidade potencial:
                                 </h6>
                                 <ul class="mb-0 ps-3" id="excelWarningsList"></ul>
                             </div>

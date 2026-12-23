@@ -14,7 +14,7 @@
                             <p class="page-subtitle">Ajuste o nome da categoria sem perder contexto visual.</p>
                         </div>
                         <a href="{{ route('category.index') }}" class="action-button action-button-outline-secondary">
-                            <i class="fa-solid fa-arrow-left me-1"></i> Voltar
+                            <x-svg.arrow-left class="size-4 me-1" /> Voltar
                         </a>
                     </div>
                 </div>

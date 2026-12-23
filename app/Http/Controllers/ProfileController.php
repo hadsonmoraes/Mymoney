@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UserRequest;
 use App\Models\User;
 use Exception;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
@@ -30,7 +29,7 @@ class ProfileController extends Controller
 
                 $user->name = $request->name;
                 $user->email = $request->email;
-                if ($request->password != "") {
+                if ($request->password != '') {
                     $user->password = Hash::make($request->password);
                 }
                 $user->save();
@@ -39,35 +38,8 @@ class ProfileController extends Controller
             }
         } catch (Exception $e) {
             Log::error('Erro ao atualizar ou criar o perfil.', ['mensagem' => $e->getMessage()]);
+
             return back()->withInput()->with('error', 'Erro ao atualizar ou criar o perfil');
         }
-    }
-
-    public function toggleSidebar(Request $request)
-    {
-
-        $request->validate([
-            'sidebar_open' => 'required|boolean',
-        ]);
-
-        $user = auth()->user();
-        $user->sidebar = $request->sidebar_open;
-        $user->save();
-
-        return response()->json(['success' => true]);
-    }
-
-    public function darkMode(Request $request)
-    {
-
-        $request->validate([
-            'theme' => 'required|in:theme-light,theme-dark',
-        ]);
-
-        $user = auth()->user();
-        $user->darkmode = $request->theme;
-        $user->save();
-
-        return response()->json(['success' => true]);
     }
 }
